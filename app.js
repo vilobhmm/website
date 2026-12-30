@@ -101,20 +101,11 @@ function waveArt() {
   return '<svg viewBox="0 0 420 156" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="420" height="156" fill="#393051"/>'+paths+'</svg>';
 }
 
-const papers = [
-  {name:'Gemini 2.5',title:'Gemini 2.5: Pushing the Frontier with Advanced Reasoning, Multimodality, Long Context, and Next Generation Agentic Capabilities',year:2025,category:'ai',tag:'Frontier AI',description:'Technical report on reasoning, multimodal understanding, long context, and agentic capabilities.',url:'https://arxiv.org/abs/2507.06261',art:starArt,source:'Google DeepMind'},
-  {name:'DuoDiscover',title:'DuoDiscover: Scaling Autonomous Discovery Beyond the Evaluation Bottleneck',year:2026,category:'ai',tag:'AI agents',description:'A search system that co-discovers optimization targets and fast, fidelity-tested evaluators.',url:'https://arxiv.org/abs/2610.17184',art:duoArt,source:'arXiv'},
-  {name:'Gemma 2',title:'Gemma 2: Improving Open Language Models at a Practical Size',year:2024,category:'ai',tag:'Open models',description:'An open-weight language model family designed for quality and efficiency at practical sizes.',url:'https://arxiv.org/abs/2408.00118',art:gemmaArt,source:'Google'},
-  {name:'Gemini 3.1 Flash TTS',title:'Gemini 3.1 Flash TTS: the next generation of expressive AI speech',year:2026,category:'ai',tag:'Speech',description:'A Google announcement of expressive text-to-speech generation with fine-grained audio controls.',url:'https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-3-1-flash-tts/',art:waveArt,source:'Google blog'},
-  {name:'Gemma on Google Cloud',title:'Performance deep dive of Gemma on Google Cloud',year:2024,category:'ai',tag:'ML infrastructure',description:'A performance study of Gemma training and inference on Google Cloud accelerators.',url:'https://cloud.google.com/blog/products/ai-machine-learning/performance-deepdive-of-gemma-on-google-cloud',art:waveArt,source:'Google Cloud blog'},
-  {name:'Parallel filesystems',title:'Can a Decentralized Metadata Service Layer Benefit Parallel Filesystems?',year:2011,category:'systems',tag:'Distributed systems',description:'Research on decentralized metadata services for scalable parallel filesystems.',url:'https://doi.org/10.1109/CLUSTER.2011.85',art:systemsArt,source:'IEEE CLUSTER'},
-  {name:'Checkpoint / restart',title:'Can Checkpoint/Restart Mechanisms Benefit from Hierarchical Data Staging?',year:2011,category:'systems',tag:'HPC',description:'An investigation of hierarchical data staging for high-performance computing checkpoint and restart.',url:'https://doi.org/10.1007/978-3-642-29740-3_35',art:systemsArt,source:'Euro-Par Workshops'}
-];
-let currentFilter='all', expanded=false, activePaper=null;
+const artFunctions={star:starArt,duo:duoArt,gemma:gemmaArt,systems:systemsArt,wave:waveArt};
+const papers=bibliography.map(function(p){return {...p,art:artFunctions[p.art],name:p.short};});
+let activePaper=null;
 const grid=document.getElementById('publication-grid');
-const more=document.getElementById('more-button');
 const dialog=document.getElementById('paper-dialog');
-
 let artworkId=0;
 function artwork(paper) {
   const prefix='art-'+(++artworkId)+'-';
@@ -131,36 +122,42 @@ function showPaper(paper) {
   document.querySelector('.copy-status').textContent='';
   dialog.showModal();
 }
-function renderPapers() {
-  const matches=papers.filter(function(p){return currentFilter==='all'||p.category===currentFilter;});
-  const visible=expanded?matches:matches.slice(0,3);
-  grid.replaceChildren();
-  visible.forEach(function(p){
-    const card=document.createElement('article');
-    card.className='paper-card';
-    card.innerHTML='<div class="paper-art">'+artwork(p)+'</div><div class="paper-body"><div class="paper-meta"><span class="paper-tag">'+p.tag+'</span><span>'+p.year+'</span></div><button type="button" class="paper-title"></button><p class="paper-description"></p><button type="button" class="paper-action">Publication details</button></div>';
-    const title=card.querySelector('.paper-title');
-    title.textContent=p.name;
-    card.querySelector('.paper-description').textContent=p.description;
-    title.addEventListener('click',function(){showPaper(p);});
-    card.querySelector('.paper-action').addEventListener('click',function(){showPaper(p);});
-    grid.appendChild(card);
-  });
-  more.parentElement.hidden=matches.length<=3;
-  more.setAttribute('aria-expanded',String(expanded));
-  more.innerHTML=expanded?'Show fewer publications':'View more publications';
-}
-document.querySelectorAll('.filter').forEach(function(button){
-  button.addEventListener('click',function(){
-    currentFilter=button.dataset.filter; expanded=false;
-    document.querySelectorAll('.filter').forEach(function(b){
-      const selected=b===button;
-      b.classList.toggle('active',selected); b.setAttribute('aria-pressed',String(selected));
-    });
-    renderPapers();
-  });
+papers.slice(0,3).forEach(function(p){
+  const card=document.createElement('article');
+  card.className='paper-card';
+  card.innerHTML='<div class="paper-art">'+artwork(p)+'</div><div class="paper-body"><div class="paper-meta"><span class="paper-tag">'+p.tag+'</span><span>'+p.year+'</span></div><button type="button" class="paper-title"></button><p class="paper-description"></p><button type="button" class="paper-action">Publication details</button></div>';
+  const title=card.querySelector('.paper-title');
+  title.textContent=p.name;
+  card.querySelector('.paper-description').textContent=p.description;
+  title.addEventListener('click',function(){showPaper(p);});
+  card.querySelector('.paper-action').addEventListener('click',function(){showPaper(p);});
+  grid.appendChild(card);
 });
-more.addEventListener('click',function(){expanded=!expanded;renderPapers();});
+const typeNames={paper:'Research paper',report:'Thesis / report',article:'Technical article',project:'Project',talk:'Conference talk'};
+const search=document.getElementById('catalog-search');
+const typeFilter=document.getElementById('type-filter');
+const catalog=document.getElementById('catalog-list');
+function renderCatalog(){
+  const query=search.value.trim().toLowerCase();
+  const selected=typeFilter.value;
+  const matches=papers.filter(function(p){
+    return (selected==='all'||p.type===selected)&&[p.title,p.tag,p.source,p.year,p.description].join(' ').toLowerCase().includes(query);
+  }).sort(function(a,b){return b.year-a.year;});
+  catalog.replaceChildren();
+  matches.forEach(function(p){
+    const row=document.createElement('article');row.className='catalog-row';
+    const year=document.createElement('span');year.className='catalog-year';year.textContent=p.year;
+    const body=document.createElement('div');
+    const label=document.createElement('div');label.className='catalog-type';label.textContent=typeNames[p.type]+' · '+p.source;
+    const title=document.createElement('a');title.className='catalog-title';title.href=p.url;title.target='_blank';title.rel='noopener noreferrer';title.textContent=p.title;
+    const scholar=document.createElement('a');scholar.className='catalog-scholar';scholar.href=p.scholar;scholar.target='_blank';scholar.rel='noopener noreferrer';scholar.textContent='Scholar entry';
+    body.append(label,title,scholar);row.append(year,body);catalog.appendChild(row);
+  });
+  document.getElementById('catalog-count').textContent='Showing '+matches.length+' of '+papers.length+' entries';
+}
+search.addEventListener('input',renderCatalog);
+typeFilter.addEventListener('change',renderCatalog);
+renderCatalog();
 document.querySelector('.dialog-close').addEventListener('click',function(){dialog.close();});
 dialog.addEventListener('click',function(event){if(event.target===dialog)dialog.close();});
 document.getElementById('copy-citation').addEventListener('click',async function(){
@@ -179,4 +176,4 @@ menu.addEventListener('click',function(){
 nav.querySelectorAll('a').forEach(function(a){a.addEventListener('click',function(){nav.classList.remove('open');menu.setAttribute('aria-expanded','false');});});
 document.getElementById('hero-visual').innerHTML=neuralArtwork();
 document.getElementById('year').textContent=new Date().getFullYear();
-renderPapers();
+
